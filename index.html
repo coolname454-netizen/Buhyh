@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#11131b">
 <title>Roblox Hidden Gems</title>
 <style>
-:root{color-scheme:dark;--bg:#0d0f16;--panel:#171a25;--panel2:#202434;--text:#f4f5fb;--muted:#9ba3b8;--accent:#a78bfa;--line:#2c3143}
+:root{color-scheme:dark;--panel:#171a25;--text:#f4f5fb;--muted:#9ba3b8;--line:#2c3143}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202039 0,#0d0f16 55%);color:var(--text);font:15px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
 main{max-width:900px;margin:auto;padding:24px 16px 48px}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#5eead4);display:grid;place-items:center;color:#111;font-size:24px;font-weight:900}
 h1{font-size:25px;margin:0;letter-spacing:-.7px}.sub{color:var(--muted);margin:4px 0 22px}.panel{background:#171a25ed;border:1px solid var(--line);border-radius:20px;padding:16px;margin:16px 0;box-shadow:0 12px 36px #0003}
@@ -28,35 +28,59 @@ footer{font-size:11px;color:#81899e;line-height:1.5;margin-top:24px}
   <div><label for="sort">Sort results</label><select id="sort"><option value="low">Fewest players</option><option value="high">Most players (within limit)</option></select></div>
   <button class="wide" id="search">Find hidden gems ✨</button>
  </div>
- <div class="chips"><span class="chip">Default: under 100 players</span><span class="chip">Public Roblox data</span><span class="chip">No account connection</span></div>
+ <div class="chips"><span class="chip">Default: 100 players max</span><span class="chip">No Roblox login</span></div>
  <div class="status" id="status" aria-live="polite">Search a genre or keyword to discover small games.</div>
 </section>
 <section><div class="results" id="results"><div class="empty">Your hidden gems will appear here.</div></div></section>
-<footer>Unofficial fan-made discovery tool; not affiliated with Roblox. Search results depend on what Roblox's public search API returns, so this cannot scan every game on Roblox. Player counts can change at any time. If Roblox changes or limits its public endpoints, search may stop working. Don't enter your Roblox password here.</footer>
+<footer>Unofficial fan-made tool; not affiliated with Roblox. Search results are limited to games returned by Roblox search. Player counts change constantly. This page never asks for your Roblox password. If Roblox blocks browser requests, a small server-side relay will be needed.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const statusEl=$('status'), resultsEl=$('results'), searchBtn=$('search');
 const setStatus=t=>statusEl.textContent=t;
-function collectUniverseIds(root){
- const found=new Set(), seen=new Set();
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+function collectIds(root){
+ const ids=new Set(), seen=new Set();
  function walk(x,depth=0){
-  if(!x||typeof x!=='object'||depth>12||seen.has(x))return;seen.add(x);
+  if(!x||typeof x!=='object'||depth>16||seen.has(x))return;
+  seen.add(x);
   if(Array.isArray(x)){x.forEach(v=>walk(v,depth+1));return}
-  const id=x.universeId??x.universeID??x.universe_id;
-  if(id && /^\d+$/.test(String(id)))found.add(String(id));
-  for(const [k,v] of Object.entries(x)){if(k!=='universeId'&&k!=='universeID'&&k!=='universe_id')walk(v,depth+1)}
+  for(const k of ['universeId','universeID','universe_id'])if(x[k]&&/^\d+$/.test(String(x[k])))ids.add(String(x[k]));
+  for(const [k,v] of Object.entries(x))if(k!=='universeId'&&k!=='universeID'&&k!=='universe_id')walk(v,depth+1);
  }
- walk(root);return [...found];
+ walk(root);return [...ids];
 }
-async function json(url){
- const r=await fetch(url,{headers:{'Accept':'application/json'}});
- if(!r.ok)throw new Error('Roblox returned HTTP '+r.status);
- return r.json();
+function collectPlaceIds(root){
+ const ids=new Set(),seen=new Set();
+ function walk(x,depth=0){
+  if(!x||typeof x!=='object'||depth>16||seen.has(x))return;seen.add(x);
+  if(Array.isArray(x)){x.forEach(v=>walk(v,depth+1));return}
+  for(const k of ['placeId','rootPlaceId','placeID','root_place_id'])if(x[k]&&/^\d+$/.test(String(x[k])))ids.add(String(x[k]));
+  for(const [k,v] of Object.entries(x))if(!['placeId','rootPlaceId','placeID','root_place_id'].includes(k))walk(v,depth+1);
+ }
+ walk(root);return [...ids];
+}
+async function getJson(url){
+ let response;
+ try{response=await fetch(url,{method:'GET',headers:{'Accept':'application/json'}})}
+ catch(e){throw new Error('Browser could not reach Roblox. This is usually a cross-origin (CORS) restriction.')}
+ if(!response.ok)throw new Error('Roblox API returned HTTP '+response.status+'. Try again later.');
+ return response.json();
+}
+async function resolveUniverseIds(placeIds){
+ const out=[];
+ for(let i=0;i<Math.min(placeIds.length,30);i++){
+  try{
+   const data=await getJson('https://apis.roblox.com/universes/v1/places/'+encodeURIComponent(placeIds[i])+'/universe');
+   if(data.universeId)out.push(String(data.universeId));
+  }catch(e){/* continue with other results */}
+  if(i<placeIds.length-1)await pause(80);
+ }
+ return [...new Set(out)];
 }
 function gameCard(g,icon){
  const card=document.createElement('article');card.className='game';
- const img=document.createElement('img');img.loading='lazy';img.alt='';img.src=icon||'';card.append(img);
+ const img=document.createElement('img');img.loading='lazy';img.alt='Game icon';if(icon)img.src=icon;card.append(img);
  const info=document.createElement('div');info.className='info';
  const name=document.createElement('div');name.className='name';name.textContent=g.name||'Untitled experience';
  const meta=document.createElement('div');meta.className='meta';meta.textContent=(Number(g.playing)||0).toLocaleString()+' playing · '+(g.creator?.name||'Roblox creator');
@@ -64,27 +88,33 @@ function gameCard(g,icon){
  info.append(name,meta,a);card.append(info);return card;
 }
 async function run(){
- const term=$('q').value.trim(), max=Number($('max').value);
+ const term=$('q').value.trim(),max=Number($('max').value);
  if(!term){setStatus('Type a genre or keyword first.');return}
  searchBtn.disabled=true;searchBtn.textContent='Searching…';resultsEl.replaceChildren();
  setStatus('Searching Roblox for “'+term+'”…');
  try{
-  const url='https://apis.roblox.com/search-api/omni-search?SearchQuery='+encodeURIComponent(term)+'&SessionId=';
-  const searchData=await json(url);
-  const ids=collectUniverseIds(searchData).slice(0,50);
-  if(!ids.length)throw new Error('Roblox search did not return recognizable game results. Try another keyword.');
-  setStatus('Found '+ids.length+' possible games. Checking live player counts…');
-  const details=await json('https://games.roblox.com/v1/games?universeIds='+ids.join(','));
-  const games=(details.data||[]).filter(g=>Number(g.playing)<=max);
-  games.sort((a,b)=>$('sort').value==='low'?a.playing-b.playing:b.playing-a.playing);
-  if(!games.length){resultsEl.innerHTML='<div class="empty">No games under '+max+' players appeared in this search. Try another keyword or raise the limit.</div>';setStatus('Checked '+(details.data||[]).length+' games. No matches this time.');return}
-  const iconData=await json('https://thumbnails.roblox.com/v1/games/icons?universeIds='+games.map(g=>g.id).join(',')+'&size=512x512&format=Png&isCircular=false');
+  const sessionId=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}));
+  const searchUrl='https://apis.roblox.com/search-api/omni-search?searchQuery='+encodeURIComponent(term)+'&pageToken=&sessionId='+encodeURIComponent(sessionId)+'&pageType=all';
+  const searchData=await getJson(searchUrl);
+  let universeIds=collectIds(searchData).slice(0,50);
+  if(!universeIds.length){
+   const placeIds=collectPlaceIds(searchData).slice(0,30);
+   if(placeIds.length){setStatus('Found game listings. Resolving their Roblox IDs…');universeIds=await resolveUniverseIds(placeIds)}
+  }
+  if(!universeIds.length)throw new Error('Roblox search responded, but no game IDs were found in its results. Try another keyword.');
+  setStatus('Found '+universeIds.length+' games. Checking player counts…');
+  const details=await getJson('https://games.roblox.com/v1/games?universeIds='+universeIds.join(','));
+  const games=(details.data||[]).filter(g=>Number.isFinite(Number(g.playing))&&Number(g.playing)<=max);
+  games.sort((a,b)=>$('sort').value==='low'?Number(a.playing)-Number(b.playing):Number(b.playing)-Number(a.playing));
+  if(!games.length){resultsEl.innerHTML='<div class="empty">No matching games were returned under '+max+' players. Try a different keyword or a higher limit.</div>';setStatus('Checked '+(details.data||[]).length+' games. No matches this time.');return}
+  const iconData=await getJson('https://thumbnails.roblox.com/v1/games/icons?universeIds='+games.map(g=>g.id).join(',')+'&size=512x512&format=Png&isCircular=false');
   const icons=new Map((iconData.data||[]).map(x=>[String(x.targetId),x.imageUrl]));
   games.forEach(g=>resultsEl.append(gameCard(g,icons.get(String(g.id)))));
-  setStatus('Showing '+games.length+' games with '+max+' or fewer players. Counts are live snapshots.');
+  setStatus('Showing '+games.length+' games with '+max+' or fewer players.');
  }catch(e){
-  resultsEl.innerHTML='<div class="empty">Could not load games.<br><br>'+String(e.message||e)+'<br><br>Roblox may be limiting this request, or your browser/network may block it.</div>';
-  setStatus('Search failed. You can retry or try a different keyword.');
+  resultsEl.innerHTML='';
+  const box=document.createElement('div');box.className='empty';box.textContent='Could not load games: '+(e.message||String(e));
+  resultsEl.append(box);setStatus('Search failed. See the message below and try again.');
  }finally{searchBtn.disabled=false;searchBtn.textContent='Find hidden gems ✨'}
 }
 searchBtn.addEventListener('click',run);
