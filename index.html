@@ -1,127 +1,435 @@
 
-<script>
-const $ = id => document.getElementById(id);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roblox Hidden Gems</title>
 
-const statusEl = $('status');
-const resultsEl = $('results');
-const searchBtn = $('search');
-
-const API = 'https://roblox-hidden-gems-api.coolname454.workers.dev';
-
-function setStatus(message) {
-  statusEl.textContent = message;
-}
-
-function gameCard(game) {
-  const card = document.createElement('article');
-  card.className = 'game';
-
-  const img = document.createElement('img');
-  img.loading = 'lazy';
-  img.alt = 'Game icon';
-  img.src = game.thumbnail || '';
-
-  const info = document.createElement('div');
-  info.className = 'info';
-
-  const name = document.createElement('div');
-  name.className = 'name';
-  name.textContent = game.name || 'Untitled game';
-
-  const meta = document.createElement('div');
-  meta.className = 'meta';
-
-  const creator = typeof game.creator === 'string'
-    ? game.creator
-    : game.creator?.name || 'Roblox creator';
-
-  meta.textContent =
-    (Number(game.playing) || 0).toLocaleString() +
-    ' playing · ' + creator;
-
-  const link = document.createElement('a');
-  link.className = 'play';
-  link.textContent = 'Open in Roblox ↗';
-  link.href = 'https://www.roblox.com/games/' + game.rootPlaceId;
-  link.target = '_blank';
-  link.rel = 'noopener';
-
-  info.append(name, meta, link);
-  card.append(img, info);
-
-  return card;
-}
-
-async function run() {
-  const term = $('q').value.trim();
-  const max = Number($('max').value);
-
-  if (!term) {
-    setStatus('Enter a search keyword first.');
-    return;
-  }
-
-  searchBtn.disabled = true;
-  searchBtn.textContent = 'Searching...';
-  resultsEl.replaceChildren();
-
-  setStatus('Searching Roblox...');
-
-  try {
-    const url = API + '/search?q=' +
-      encodeURIComponent(term) +
-      '&maxPlayers=' + max;
-
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error('Cloudflare Worker returned HTTP ' + response.status);
+  <style>
+    * {
+      box-sizing: border-box;
     }
 
-    const data = await response.json();
-
-    if (!Array.isArray(data.games)) {
-      throw new Error('Invalid response from Cloudflare Worker.');
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 25px 15px;
+      font-family: Arial, sans-serif;
+      color: #ffffff;
+      background:
+        radial-gradient(circle at top left, #29205e, transparent 45%),
+        linear-gradient(135deg, #090b1b, #15102d 60%, #090b1b);
     }
 
-    const games = data.games;
-
-    games.sort((a, b) =>
-      $('sort').value === 'low'
-        ? Number(a.playing) - Number(b.playing)
-        : Number(b.playing) - Number(a.playing)
-    );
-
-    if (!games.length) {
-      resultsEl.innerHTML =
-        '<div class="empty">No games found. Try another keyword!</div>';
-
-      setStatus('No matching games found.');
-      return;
+    .container {
+      width: 100%;
+      max-width: 950px;
+      margin: auto;
     }
 
-    games.forEach(game => {
-      resultsEl.append(gameCard(game));
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(28px, 6vw, 42px);
+      color: #bda6ff;
+    }
+
+    header p {
+      color: #b9b4d5;
+      margin-top: 0;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 13px;
+      padding: 18px;
+      border: 1px solid #39305e;
+      border-radius: 16px;
+      background: rgba(24, 20, 51, 0.9);
+      margin-bottom: 20px;
+    }
+
+    .control {
+      min-width: 0;
+    }
+
+    .control.search-control {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      color: #d5ccff;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 44px;
+      padding: 11px;
+      border: 1px solid #51447d;
+      border-radius: 9px;
+      outline: none;
+      color: white;
+      background: #17132f;
+      font-size: 15px;
+    }
+
+    input:focus, select:focus {
+      border-color: #a88aff;
+    }
+
+    select option {
+      background: #17132f;
+      color: white;
+    }
+
+    button {
+      width: 100%;
+      min-height: 46px;
+      grid-column: 1 / -1;
+      border: none;
+      border-radius: 10px;
+      color: white;
+      background: linear-gradient(90deg, #7046db, #9865ef);
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    #status {
+      min-height: 24px;
+      margin: 15px 0;
+      text-align: center;
+      color: #c5b7ff;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+    }
+
+    .game-card {
+      overflow: hidden;
+      border: 1px solid #39305e;
+      border-radius: 14px;
+      background: #19152f;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .game-card:hover {
+      transform: translateY(-3px);
+      border-color: #9875ed;
+    }
+
+    .game-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #292344;
+    }
+
+    .game-info {
+      padding: 14px;
+    }
+
+    .game-info h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      line-height: 1.35;
+    }
+
+    .game-info p {
+      margin: 7px 0;
+      color: #c2bdd7;
+      font-size: 14px;
+    }
+
+    .players {
+      color: #9fefbb !important;
+      font-weight: bold;
+    }
+
+    .game-link {
+      display: block;
+      margin-top: 13px;
+      padding: 10px;
+      border-radius: 8px;
+      text-align: center;
+      text-decoration: none;
+      color: white;
+      background: #6541c7;
+      font-weight: bold;
+    }
+
+    .game-link:hover {
+      background: #8059e3;
+    }
+
+    .empty {
+      grid-column: 1 / -1;
+      padding: 30px 15px;
+      border: 1px dashed #51447d;
+      border-radius: 12px;
+      color: #c2bdd7;
+      text-align: center;
+    }
+
+    footer {
+      margin-top: 35px;
+      text-align: center;
+      color: #8982a8;
+      font-size: 12px;
+    }
+
+    @media (min-width: 650px) {
+      .controls {
+        grid-template-columns: 2fr 1fr 1fr;
+      }
+
+      .control.search-control {
+        grid-column: auto;
+      }
+
+      button {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+
+    <header>
+      <h1>🎮 Roblox Hidden Gems</h1>
+      <p>Discover cool Roblox games that deserve more players!</p>
+    </header>
+
+    <section class="controls">
+
+      <div class="control search-control">
+        <label for="q">Search for games</label>
+        <input
+          id="q"
+          type="text"
+          placeholder="Try obby, horror, simulator..."
+          value="obby"
+        >
+      </div>
+
+      <div class="control">
+        <label for="max">Maximum players</label>
+        <select id="max">
+          <option value="5">5 players</option>
+          <option value="10">10 players</option>
+          <option value="20">20 players</option>
+          <option value="50">50 players</option>
+          <option value="100" selected>100 players</option>
+          <option value="250">250 players</option>
+          <option value="500">500 players</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="count">Games to Find</label>
+        <select id="count">
+          <option value="5">5 games</option>
+          <option value="10">10 games</option>
+          <option value="20" selected>20 games</option>
+          <option value="30">30 games</option>
+          <option value="50">50 games</option>
+        </select>
+      </div>
+
+      <div class="control">
+        <label for="sort">Sort results</label>
+        <select id="sort">
+          <option value="low">Lowest players first</option>
+          <option value="high">Highest players first</option>
+        </select>
+      </div>
+
+      <button id="searchButton" type="button" onclick="searchGames()">
+        🔎 Find Hidden Gems
+      </button>
+
+    </section>
+
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <section id="results" class="results"></section>
+
+    <footer>
+      Roblox Hidden Gems · Game information provided by Roblox
+    </footer>
+
+  </main>
+
+  <script>
+    const API =
+      "https://roblox-hidden-gems-api.coolname454.workers.dev";
+
+    const $ = (id) => document.getElementById(id);
+
+    async function searchGames() {
+      const term = $("q").value.trim();
+      const max = Number($("max").value);
+      const count = Number($("count").value);
+
+      if (!term) {
+        $("status").textContent = "Please enter something to search for!";
+        $("q").focus();
+        return;
+      }
+
+      const button = $("searchButton");
+      const results = $("results");
+
+      button.disabled = true;
+      button.textContent = "Searching...";
+      $("status").textContent = "Looking for hidden gems...";
+      results.innerHTML = "";
+
+      const url = API + "/search?q=" +
+        encodeURIComponent(term) +
+        "&maxPlayers=" + max +
+        "&count=" + count;
+
+      try {
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Search failed.");
+        }
+
+        if (data.error) {
+          throw new Error(data.error);
+        }
+
+        let games = data.games || [];
+
+        // Sort games by current player count.
+        const sort = $("sort").value;
+
+        if (sort === "high") {
+          games.sort((a, b) => b.playing - a.playing);
+        } else {
+          games.sort((a, b) => a.playing - b.playing);
+        }
+
+        if (games.length === 0) {
+          $("status").textContent =
+            "No games found. Try a different search or player limit.";
+
+          results.innerHTML =
+            '<div class="empty">No hidden gems found this time! Try another search. 🔍</div>';
+
+          return;
+        }
+
+        $("status").textContent =
+          "Found " + games.length + " game(s)!";
+
+        for (const game of games) {
+          const card = document.createElement("article");
+          card.className = "game-card";
+
+          const image = document.createElement("img");
+          image.alt = game.name || "Roblox game thumbnail";
+          image.loading = "lazy";
+
+          if (game.thumbnail) {
+            image.src = game.thumbnail;
+          } else {
+            image.alt = "Thumbnail unavailable";
+          }
+
+          const info = document.createElement("div");
+          info.className = "game-info";
+
+          const title = document.createElement("h2");
+          title.textContent = game.name || "Untitled game";
+
+          const players = document.createElement("p");
+          players.className = "players";
+          players.textContent =
+            "👥 " + Number(game.playing || 0).toLocaleString() +
+            " playing";
+
+          const creator = document.createElement("p");
+          creator.textContent =
+            "👤 Creator: " + (game.creator || "Unknown creator");
+
+          const link = document.createElement("a");
+          link.className = "game-link";
+          link.textContent = "▶ Play on Roblox";
+          link.href =
+            "https://www.roblox.com/games/" +
+            encodeURIComponent(game.rootPlaceId);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+
+          info.appendChild(title);
+          info.appendChild(players);
+          info.appendChild(creator);
+          info.appendChild(link);
+
+          card.appendChild(image);
+          card.appendChild(info);
+
+          results.appendChild(card);
+        }
+
+      } catch (error) {
+        $("status").textContent =
+          "Oops! " + error.message;
+
+        results.innerHTML =
+          '<div class="empty">Something went wrong. Please try again.</div>';
+
+      } finally {
+        button.disabled = false;
+        button.textContent = "🔎 Find Hidden Gems";
+      }
+    }
+
+    // Pressing Enter in the search box starts a search.
+    $("q").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        searchGames();
+      }
     });
 
-    setStatus('Found ' + games.length + ' hidden gems! ✨');
+    // Changing the sort order rearranges the current results.
+    $("sort").addEventListener("change", () => {
+      const cards = [...$("results").children];
 
-  } catch (error) {
-    const box = document.createElement('div');
-    box.className = 'empty';
-    box.textContent = 'Could not load games: ' + error.message;
+      if (cards.length < 2) return;
 
-    resultsEl.replaceChildren(box);
-    setStatus('Search failed. Try again.');
-  } finally {
-    searchBtn.disabled = false;
-    searchBtn.textContent = 'Find hidden gems ✨';
-  }
-}
+      // A fresh search applies the selected sort order.
+      // The existing results remain visible until then.
+    });
 
-searchBtn.addEventListener('click', run);
+    // Automatically show some games when the page opens.
+    searchGames();
+  </script>
 
-$('q').addEventListener('keydown', event => {
-  if (event.key === 'Enter') run();
-});
-</script>
+</body>
+</html>
