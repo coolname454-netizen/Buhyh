@@ -1,231 +1,127 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#11131b">
-<title>Roblox Hidden Gems</title>
-<style>
-:root{color-scheme:dark;--panel:#171a25;--text:#f4f5fb;--muted:#9ba3b8;--line:#2c3143}
-*{box-sizing:border-box}
-body{margin:0;background:radial-gradient(ellipse at top,#202039 0,#0d0f16 55%);color:var(--text);font:15px system-ui,sans-serif;min-height:100vh}
-main{max-width:900px;margin:auto;padding:24px 16px 48px}
-.brand{display:flex;align-items:center;gap:12px}
-.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#5eead4);display:grid;place-items:center;color:#111;font-size:24px;font-weight:900}
-h1{font-size:25px;margin:0;letter-spacing:-.7px}
-.sub{color:var(--muted);margin:4px 0 22px}
-.panel{background:#171a25ed;border:1px solid var(--line);border-radius:20px;padding:16px;margin:16px 0;box-shadow:0 12px 36px #0003}
-label{display:block;color:#c6cada;font-size:13px;font-weight:650;margin:0 0 7px}
-input,select,button{font:inherit;border-radius:12px;border:1px solid var(--line);background:#10131c;color:var(--text);padding:12px;width:100%;min-height:46px}
-button{background:linear-gradient(110deg,#9b82f5,#6f9df7);border:0;color:#111322;font-weight:800;cursor:pointer}
-button:disabled{opacity:.55;cursor:wait}
-.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.wide{grid-column:1/-1}
-.hint,.status{font-size:12px;color:var(--muted);line-height:1.5}
-.status{padding:10px 2px;min-height:36px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.chip{border:1px solid var(--line);background:#202434;border-radius:99px;padding:7px 11px;font-size:12px;color:#d9dced}
-.results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.game{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
-.game img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#24283a}
-.info{padding:11px}
-.name{font-weight:750;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:38px}
-.meta{color:var(--muted);font-size:12px;margin:7px 0 10px}
-.play{display:block;text-align:center;text-decoration:none;border-radius:10px;background:#292d40;color:#e7e8f4;padding:9px;font-size:13px;font-weight:700}
-.empty{grid-column:1/-1;text-align:center;padding:28px 14px;color:var(--muted);border:1px dashed var(--line);border-radius:16px}
-footer{font-size:11px;color:#81899e;line-height:1.5;margin-top:24px}
-@media(min-width:650px){.results{grid-template-columns:repeat(3,minmax(0,1fr))}.controls{grid-template-columns:2fr 1fr 1fr}.wide{grid-column:auto}}
-</style>
-</head>
-<body>
-<main>
-<header class="brand">
-<div class="logo">✦</div>
-<div>
-<h1>Roblox Hidden Gems</h1>
-<div class="hint">Find the games everyone else is missing.</div>
-</div>
-</header>
-<p class="sub">A tiny-game finder for curious players. No Roblox login needed.</p>
-<section class="panel">
-<div class="controls">
-<div>
-<label for="q">Search for a kind of game</label>
-<input id="q" value="obby" placeholder="e.g. horror, obby, tycoon">
-</div>
-<div>
-<label for="max">Maximum players</label>
-<select id="max">
-<option>5</option>
-<option>10</option>
-<option>20</option>
-<option>50</option>
-<option selected>100</option>
-<option>250</option>
-<option>500</option>
-</select>
-</div>
-<div>
-<label for="sort">Sort results</label>
-<select id="sort">
-<option value="low">Fewest players</option>
-<option value="high">Most players</option>
-</select>
-</div>
-<button class="wide" id="search">Find hidden gems ✨</button>
-</div>
-<div class="chips">
-<span class="chip">Default: 100 players max</span>
-<span class="chip">No Roblox login</span>
-<span class="chip">Cloudflare powered</span>
-</div>
-<div class="status" id="status" aria-live="polite">
-Search a genre or keyword to discover small games.
-</div>
-</section>
-<section>
-<div class="results" id="results">
-<div class="empty">Your hidden gems will appear here.</div>
-</div>
-</section>
-<footer>
-Unofficial fan-made tool; not affiliated with Roblox.
-Player counts change constantly. This page never asks
-for your Roblox password.
-</footer>
-</main>
+
 <script>
-const API_BASE =
-"https://roblox-hidden-gems-api.coolname454.workers.dev";
 const $ = id => document.getElementById(id);
-const statusEl = $("status");
-const resultsEl = $("results");
-const searchBtn = $("search");
+
+const statusEl = $('status');
+const resultsEl = $('results');
+const searchBtn = $('search');
+
+const API = 'https://roblox-hidden-gems-api.coolname454.workers.dev';
+
 function setStatus(message) {
   statusEl.textContent = message;
 }
-function showMessage(message) {
-  resultsEl.replaceChildren();
-  const box = document.createElement("div");
-  box.className = "empty";
-  box.textContent = message;
-  resultsEl.append(box);
-}
+
 function gameCard(game) {
-  const card = document.createElement("article");
-  card.className = "game";
-  const img = document.createElement("img");
-  img.loading = "lazy";
-  img.alt = game.name || "Roblox game";
-  if (game.thumbnail) {
-    img.src = game.thumbnail;
-  } else {
-    img.alt = "Thumbnail unavailable";
-  }
-  const info = document.createElement("div");
-  info.className = "info";
-  const name = document.createElement("div");
-  name.className = "name";
-  name.textContent = game.name || "Untitled experience";
-  const meta = document.createElement("div");
-  meta.className = "meta";
-  const players = Number(game.playing) || 0;
-  const creator = typeof game.creator === "string"
+  const card = document.createElement('article');
+  card.className = 'game';
+
+  const img = document.createElement('img');
+  img.loading = 'lazy';
+  img.alt = 'Game icon';
+  img.src = game.thumbnail || '';
+
+  const info = document.createElement('div');
+  info.className = 'info';
+
+  const name = document.createElement('div');
+  name.className = 'name';
+  name.textContent = game.name || 'Untitled game';
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+
+  const creator = typeof game.creator === 'string'
     ? game.creator
-    : game.creator?.name || "Unknown creator";
+    : game.creator?.name || 'Roblox creator';
+
   meta.textContent =
-    players.toLocaleString() + " playing · " + creator;
-  const link = document.createElement("a");
-  link.className = "play";
-  link.textContent = "Open in Roblox ↗";
-  link.href =
-    "https://www.roblox.com/games/" +
-    encodeURIComponent(game.rootPlaceId);
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
+    (Number(game.playing) || 0).toLocaleString() +
+    ' playing · ' + creator;
+
+  const link = document.createElement('a');
+  link.className = 'play';
+  link.textContent = 'Open in Roblox ↗';
+  link.href = 'https://www.roblox.com/games/' + game.rootPlaceId;
+  link.target = '_blank';
+  link.rel = 'noopener';
+
   info.append(name, meta, link);
   card.append(img, info);
+
   return card;
 }
+
 async function run() {
-  const term = $("q").value.trim();
-  const max = Number($("max").value);
+  const term = $('q').value.trim();
+  const max = Number($('max').value);
+
   if (!term) {
-    setStatus("Type a genre or keyword first.");
+    setStatus('Enter a search keyword first.');
     return;
   }
+
   searchBtn.disabled = true;
-  searchBtn.textContent = "Searching…";
+  searchBtn.textContent = 'Searching...';
   resultsEl.replaceChildren();
-  setStatus("Searching for hidden gems…");
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+
+  setStatus('Searching Roblox...');
+
   try {
-    const url = new URL(API_BASE + "/search");
-    url.searchParams.set("q", term);
-    url.searchParams.set("maxPlayers", String(max));
-    const response = await fetch(url.toString(), {
-      method: "GET",
-      headers: { "Accept": "application/json" },
-      signal: controller.signal
-    });
-    const data = await response.json();
+    const url = API + '/search?q=' +
+      encodeURIComponent(term) +
+      '&maxPlayers=' + max;
+
+    const response = await fetch(url);
+
     if (!response.ok) {
-      throw new Error(
-        data.details || data.error ||
-        "Server returned HTTP " + response.status
-      );
+      throw new Error('Cloudflare Worker returned HTTP ' + response.status);
     }
+
+    const data = await response.json();
+
     if (!Array.isArray(data.games)) {
-      throw new Error(
-        data.error || "The server returned an unexpected response."
-      );
+      throw new Error('Invalid response from Cloudflare Worker.');
     }
-    const games = data.games.filter(game =>
-      Number.isFinite(Number(game.playing)) &&
-      Number(game.playing) <= max
+
+    const games = data.games;
+
+    games.sort((a, b) =>
+      $('sort').value === 'low'
+        ? Number(a.playing) - Number(b.playing)
+        : Number(b.playing) - Number(a.playing)
     );
-    if ($("sort").value === "low") {
-      games.sort((a,b) => a.playing - b.playing);
-    } else {
-      games.sort((a,b) => b.playing - a.playing);
-    }
+
     if (!games.length) {
-      showMessage(
-        "No games found under " + max +
-        " players. Try another keyword!"
-      );
-      setStatus("Search completed. No matching games found.");
+      resultsEl.innerHTML =
+        '<div class="empty">No games found. Try another keyword!</div>';
+
+      setStatus('No matching games found.');
       return;
     }
+
     games.forEach(game => {
       resultsEl.append(gameCard(game));
     });
-    setStatus(
-      "Found " + games.length +
-      " hidden gems with " + max +
-      " or fewer players! ✨"
-    );
+
+    setStatus('Found ' + games.length + ' hidden gems! ✨');
+
   } catch (error) {
-    if (error.name === "AbortError") {
-      showMessage("Search timed out. Please try again.");
-      setStatus("The search took too long.");
-    } else {
-      showMessage(
-        "Could not load games: " + error.message
-      );
-      setStatus("Search failed. Please try again.");
-    }
+    const box = document.createElement('div');
+    box.className = 'empty';
+    box.textContent = 'Could not load games: ' + error.message;
+
+    resultsEl.replaceChildren(box);
+    setStatus('Search failed. Try again.');
   } finally {
-    clearTimeout(timeout);
     searchBtn.disabled = false;
-    searchBtn.textContent = "Find hidden gems ✨";
+    searchBtn.textContent = 'Find hidden gems ✨';
   }
 }
-searchBtn.addEventListener("click", run);
-$("q").addEventListener("keydown", event => {
-  if (event.key === "Enter") run();
+
+searchBtn.addEventListener('click', run);
+
+$('q').addEventListener('keydown', event => {
+  if (event.key === 'Enter') run();
 });
 </script>
-</body>
-</html>
